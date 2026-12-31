@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Timesheet schedule</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="config.js"></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">SCHEDULE MANAGER</p>
+          <h1>Timesheet schedule</h1>
+          <p class="subtitle">Review recurring shifts and update their call times.</p>
+        </div>
+        <button id="logout" class="button button-quiet hidden" type="button">Lock</button>
+      </header>
+
+      <section id="login-panel" class="panel login-panel">
+        <h2>Unlock schedule editor</h2>
+        <p>Enter the shared editor password to view and change schedules.</p>
+        <form id="login-form">
+          <label for="password">Password</label>
+          <div class="login-row">
+            <input id="password" type="password" autocomplete="current-password" required>
+            <button class="button button-primary" type="submit">Continue</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="editor-panel" class="hidden">
+        <div class="toolbar">
+          <div id="status" role="status" aria-live="polite"></div>
+          <div class="toolbar-actions">
+            <button id="add-worker" class="button button-quiet" type="button">Add worker</button>
+            <button id="save" class="button button-primary" type="button" disabled>Save schedule</button>
+          </div>
+        </div>
+        <p class="timezone-note">All schedule times use America/New_York.</p>
+        <section class="worker-visualization">
+          <div class="visualization-heading">
+            <h2>Weekly schedule</h2>
+            <button id="visualization-collapse" class="button button-quiet worker-collapse" type="button" aria-expanded="true" aria-controls="visualization-content">Collapse</button>
+          </div>
+          <div id="visualization-content">
+            <div class="visualization-worker-selector">
+              <span class="visualization-worker-label">Select workers</span>
+              <div id="visualization-worker-options" class="visualization-worker-options" role="group" aria-label="Workers to display"></div>
+            </div>
+            <p class="visualization-help">Select one or more workers to compare their schedules.</p>
+            <div id="worker-timeline"></div>
+          </div>
+        </section>
+        <div id="schedule-list"></div>
+      </section>
+
+      <dialog id="add-worker-dialog" class="worker-dialog">
+        <form id="add-worker-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">NEW WORKER</p>
+              <h2>Add worker</h2>
+            </div>
+            <button id="close-add-worker" class="button button-quiet" type="button" aria-label="Close">Close</button>
+          </div>
+          <p class="dialog-help">Choose an XML-configured worker, enter their first client, and set both call payloads.</p>
+          <label class="call-field" for="new-worker">Worker</label>
+          <select id="new-worker" class="call-input" required></select>
+          <label class="call-field" for="new-client">First client</label>
+          <input id="new-client" class="call-input" type="text" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9 _-]{0,31}" required>
+          <div class="call-settings-grid dialog-payloads">
+            <fieldset class="call-phase-card">
+              <legend>Clock in</legend>
+              <label class="call-field">Environment
+                <select id="new-start-env" class="call-input">
+                  <option value="prod" selected>Production</option>
+                  <option value="dev">Development</option>
+                </select>
+              </label>
+              <label class="warning production-warning" data-warning-for="new-start-env" hidden>Production selected: this configuration can place real calls when schedules are enabled.</label>
+              <label class="call-field">Call label<input id="new-start-name" class="call-input" type="text" maxlength="128" required></label>
+              <label class="call-field">Destination phone number<input id="new-start-to" class="call-input" type="tel" placeholder="+17185551234" pattern="\+[1-9][0-9]{7,14}" required></label>
+              <label class="call-field">Twilio caller number<input id="new-start-from" class="call-input" type="tel" placeholder="+17185551234" pattern="\+[1-9][0-9]{7,14}" required></label>
+              <p class="call-template" id="new-start-template"></p>
+            </fieldset>
+            <fieldset class="call-phase-card">
+              <legend>Clock out</legend>
+              <label class="call-field">Environment
+                <select id="new-end-env" class="call-input">
+                  <option value="prod" selected>Production</option>
+                  <option value="dev">Development</option>
+                </select>
+              </label>
+              <label class="warning production-warning" data-warning-for="new-end-env" hidden>Production selected: this configuration can place real calls when schedules are enabled.</label>
+              <label class="call-field">Call label<input id="new-end-name" class="call-input" type="text" maxlength="128" required></label>
+              <label class="call-field">Destination phone number<input id="new-end-to" class="call-input" type="tel" placeholder="+17185551234" pattern="\+[1-9][0-9]{7,14}" required></label>
+              <label class="call-field">Twilio caller number<input id="new-end-from" class="call-input" type="tel" placeholder="+17185551234" pattern="\+[1-9][0-9]{7,14}" required></label>
+              <p class="call-template" id="new-end-template"></p>
+            </fieldset>
+          </div>
+          <div class="dialog-actions">
+            <button id="cancel-add-worker" class="button button-quiet" type="button">Cancel</button>
+            <button class="button button-primary" type="submit">Add worker</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </body>
+</html>
