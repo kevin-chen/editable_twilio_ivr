@@ -139,6 +139,16 @@ input:focus-visible, button:focus-visible {
 .call-settings-content { padding-top: 12px; }
 .call-settings-help { margin-bottom: 14px; color: #667085; font-size: 12px; }
 .call-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.skip-dates { margin: 16px 0; padding: 14px; border: 1px solid #e3e7ef; border-radius: 10px; background: #fff; }
+.skip-dates-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.skip-dates-heading h3 { margin: 0; font-size: 15px; }
+.skip-dates-content { padding-top: 10px; }
+.skip-dates-help, .skip-dates-empty { margin: 0 0 10px; color: #667085; font-size: 12px; }
+.skip-date-form { display: flex; align-items: center; gap: 8px; max-width: 420px; }
+.skip-date-form .call-input { width: auto; }
+.skip-date-list { display: grid; gap: 6px; max-width: 420px; margin: 12px 0 0; padding: 0; list-style: none; }
+.skip-date-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 9px; border-radius: 7px; background: #f5f7fb; color: #344054; font-size: 13px; }
+.skip-date-remove { min-height: 30px; padding: 4px 8px; font-size: 12px; }
 .call-phase-card { display: grid; align-content: start; gap: 12px; padding: 14px; border: 1px solid #edf0f5; border-radius: 9px; background: #fbfcfe; }
 .call-phase-card h4 { margin: 0; font-size: 14px; }
 .call-phase-card legend { padding: 0 5px; font-size: 14px; font-weight: 700; }
@@ -192,6 +202,9 @@ input:focus-visible, button:focus-visible {
   .employee-section-heading { align-items: flex-start; }
   .client-heading { align-items: flex-start; flex-direction: column; }
   .call-settings-heading { align-items: flex-start; }
+  .skip-dates-heading { align-items: flex-start; }
+  .skip-date-form { align-items: stretch; flex-direction: column; }
+  .skip-date-form .call-input { width: 100%; }
   .entity-actions { flex-wrap: wrap; }
   .login-panel { padding: 22px; }
   .login-row { align-items: stretch; flex-direction: column; }

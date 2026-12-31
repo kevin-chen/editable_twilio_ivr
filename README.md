@@ -9,6 +9,15 @@ The UI reads and saves the recurring schedule through the configured HTTPS API.
 It supports selecting workers, editing client schedules and call payloads,
 adding workers, and visualizing overlapping weekly schedules. The shared editor
 password is checked by the API and is never stored in this repository.
+The weekly visualization, worker sections, client sections, skip-date panels,
+and call settings start collapsed after loading the schedule and can be expanded
+independently.
+In the weekly visualization, leaving the optional worker filter unchecked shows
+all workers; selected workers narrow the chart. Client filters are independent,
+so selecting a client shows it for any worker who has that client.
+Each client section lets you add and remove specific skip dates. A skipped date
+applies only to that worker/client pair and is sent to the backend with the
+schedule configuration.
 
 ## Deployment
 

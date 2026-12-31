@@ -15,6 +15,7 @@
   const visualizationCollapse = document.querySelector("#visualization-collapse");
   const visualizationContent = document.querySelector("#visualization-content");
   const visualizationWorkerOptions = document.querySelector("#visualization-worker-options");
+  const visualizationClientOptions = document.querySelector("#visualization-client-options");
   const workerTimeline = document.querySelector("#worker-timeline");
   const scheduleTimezone = "America/New_York";
   let password = "";
@@ -23,7 +24,9 @@
   const collapsedWorkers = new Set();
   const collapsedClients = new Set();
   const collapsedCallSettings = new Set();
+  const collapsedSkipDates = new Set();
   const selectedVisualizationWorkers = new Set();
+  const excludedVisualizationClients = new Set();
   let changed = false;
 
   visualizationCollapse.addEventListener("click", () => {
@@ -52,6 +55,26 @@
     const issue = scheduleNameIssue();
     saveButton.disabled = Boolean(issue);
     setStatus(issue || "Unsaved changes", issue ? "error" : "");
+  };
+  const initializeCollapsedSections = (source) => {
+    collapsedWorkers.clear();
+    collapsedClients.clear();
+    collapsedCallSettings.clear();
+    collapsedSkipDates.clear();
+    for (const [worker, workerConfig] of Object.entries(source || {})) {
+      if (worker === "timezone" || worker === "skip_dates") continue;
+      collapsedWorkers.add(worker);
+      for (const [client, clientConfig] of Object.entries(workerConfig)) {
+        if (client === "payload") continue;
+        const key = `${worker}/${client}`;
+        collapsedClients.add(key);
+        collapsedCallSettings.add(key);
+        collapsedSkipDates.add(key);
+      }
+    }
+    visualizationCollapse.textContent = "Expand";
+    visualizationCollapse.setAttribute("aria-expanded", "false");
+    visualizationContent.hidden = true;
   };
   const isValidPersonName = (name) => /^[A-Za-z0-9][A-Za-z0-9 _-]{0,31}$/.test(name);
   const replaceKey = (object, oldKey, newKey) => {
@@ -285,6 +308,18 @@
           }
           if (nextName !== client) {
             config[employee] = replaceKey(employeeConfig, client, nextName);
+            if (
+              excludedVisualizationClients.has(client) &&
+              !Object.entries(config).some(([worker, workerConfig]) =>
+                worker !== "timezone" &&
+                worker !== "skip_dates" &&
+                worker !== employee &&
+                Object.hasOwn(workerConfig, client)
+              )
+            ) {
+              excludedVisualizationClients.delete(client);
+              excludedVisualizationClients.add(nextName);
+            }
             const employeeSkipDates = config.skip_dates?.[employee];
             if (
               employeeSkipDates &&
@@ -342,6 +377,7 @@
         clientActions.append(clientCollapseButton, addButton, removeClientButton);
         clientHeading.append(clientActions);
         clientSection.append(clientHeading);
+        clientContent.append(renderSkipDates(employee, client, clientStateKey));
         clientContent.append(renderCallSettings(employee, clientConfig, clientStateKey));
         for (const [shiftName, shift] of Object.entries(clientConfig)) {
           if (shiftName === "payload") continue;
@@ -390,15 +426,127 @@
     updateAddWorkerOptions();
   }
 
+  function renderSkipDates(worker, client, clientStateKey) {
+    const section = element("section", "skip-dates");
+    const heading = element("div", "skip-dates-heading");
+    const skippedDates = getClientSkipDates(worker, client);
+    heading.append(element("h3", "", `Skip dates (${skippedDates.length})`));
+    const toggleButton = element(
+      "button",
+      "button button-quiet collapse-toggle",
+      collapsedSkipDates.has(clientStateKey) ? "Expand" : "Collapse"
+    );
+    toggleButton.type = "button";
+    toggleButton.setAttribute("aria-expanded", String(!collapsedSkipDates.has(clientStateKey)));
+    const content = element("div", "skip-dates-content");
+    content.classList.toggle("hidden", collapsedSkipDates.has(clientStateKey));
+    toggleButton.addEventListener("click", () => {
+      if (collapsedSkipDates.has(clientStateKey)) collapsedSkipDates.delete(clientStateKey);
+      else collapsedSkipDates.add(clientStateKey);
+      const collapsed = collapsedSkipDates.has(clientStateKey);
+      content.classList.toggle("hidden", collapsed);
+      toggleButton.textContent = collapsed ? "Expand" : "Collapse";
+      toggleButton.setAttribute("aria-expanded", String(!collapsed));
+    });
+    heading.append(toggleButton);
+    section.append(heading);
+    content.append(element("p", "skip-dates-help", "Scheduled calls for this client will be skipped on these dates."));
+
+    const dateForm = element("form", "skip-date-form");
+    const dateInput = element("input", "call-input");
+    dateInput.type = "date";
+    dateInput.required = true;
+    dateInput.setAttribute("aria-label", `Date to skip for ${worker} / ${client}`);
+    const addButton = element("button", "button button-quiet", "Add date");
+    addButton.type = "submit";
+    dateForm.append(dateInput, addButton);
+    dateForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const skippedDate = dateInput.value;
+      const parsedDate = new Date(`${skippedDate}T00:00:00Z`);
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(skippedDate) ||
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== skippedDate
+      ) {
+        setStatus("Choose a valid date to skip.", "error");
+        return;
+      }
+
+      const workerSkips = getClientSkipDateMap(worker);
+      const clientSkips = workerSkips[client] || [];
+      if (clientSkips.includes(skippedDate)) {
+        setStatus(`${skippedDate} is already skipped for ${worker} / ${client}.`, "error");
+        return;
+      }
+      workerSkips[client] = [...clientSkips, skippedDate].sort();
+      markChanged();
+      render();
+    });
+    content.append(dateForm);
+
+    if (skippedDates.length === 0) {
+      content.append(element("p", "skip-dates-empty", "No skipped dates."));
+      section.append(content);
+      return section;
+    }
+
+    const dateList = element("ul", "skip-date-list");
+    for (const skippedDate of [...skippedDates].sort()) {
+      const item = element("li");
+      item.append(element("span", "", skippedDate));
+      const removeButton = element("button", "button button-quiet skip-date-remove", "Remove");
+      removeButton.type = "button";
+      removeButton.setAttribute("aria-label", `Remove skipped date ${skippedDate} for ${worker} / ${client}`);
+      removeButton.addEventListener("click", () => {
+        const workerSkips = getClientSkipDateMap(worker);
+        workerSkips[client] = workerSkips[client].filter((date) => date !== skippedDate);
+        if (workerSkips[client].length === 0) delete workerSkips[client];
+        if (Object.keys(workerSkips).length === 0) delete config.skip_dates[worker];
+        markChanged();
+        render();
+      });
+      item.append(removeButton);
+      dateList.append(item);
+    }
+    content.append(dateList);
+    section.append(content);
+    return section;
+  }
+
+  function getClientSkipDates(worker, client) {
+    const workerSkips = config.skip_dates?.[worker];
+    if (Array.isArray(workerSkips)) return workerSkips;
+    return workerSkips?.[client] || [];
+  }
+
+  function getClientSkipDateMap(worker) {
+    config.skip_dates ||= {};
+    const workerSkips = config.skip_dates[worker];
+    if (Array.isArray(workerSkips)) {
+      const clientDates = {};
+      for (const client of Object.keys(config[worker] || {})) {
+        if (client !== "payload") clientDates[client] = [...workerSkips];
+      }
+      config.skip_dates[worker] = clientDates;
+      return clientDates;
+    }
+    if (!workerSkips) config.skip_dates[worker] = {};
+    return config.skip_dates[worker];
+  }
+
   function updateVisualizationWorkers() {
     const workers = Object.keys(config || {}).filter(
       (key) => key !== "timezone" && key !== "skip_dates"
     );
+    const allClients = new Set(
+      workers.flatMap((worker) => Object.keys(config[worker]).filter((client) => client !== "payload"))
+    );
+    for (const client of excludedVisualizationClients) {
+      if (!allClients.has(client)) excludedVisualizationClients.delete(client);
+    }
     for (const worker of selectedVisualizationWorkers) {
       if (!workers.includes(worker)) selectedVisualizationWorkers.delete(worker);
-    }
-    if (selectedVisualizationWorkers.size === 0 && workers.length > 0) {
-      selectedVisualizationWorkers.add(workers[0]);
     }
     visualizationWorkerOptions.replaceChildren();
     for (const worker of workers) {
@@ -410,23 +558,76 @@
       checkbox.addEventListener("change", () => {
         if (checkbox.checked) selectedVisualizationWorkers.add(worker);
         else selectedVisualizationWorkers.delete(worker);
+        updateVisualizationClients();
         refreshWorkerTimeline();
       });
       label.append(checkbox, document.createTextNode(worker));
       visualizationWorkerOptions.append(label);
     }
     visualizationWorkerOptions.setAttribute("aria-disabled", String(workers.length === 0));
+    updateVisualizationClients();
     refreshWorkerTimeline();
+  }
+
+  function updateVisualizationClients() {
+    const workers = Object.keys(config || {}).filter(
+      (key) => key !== "timezone" && key !== "skip_dates"
+    );
+    const clients = [...new Set(
+      workers.flatMap((worker) =>
+        Object.keys(config[worker]).filter((client) => client !== "payload")
+      )
+    )].sort((a, b) => a.localeCompare(b));
+    visualizationClientOptions.replaceChildren();
+    for (const client of clients) {
+      const label = element("label", "visualization-worker-option");
+      const checkbox = element("input");
+      checkbox.type = "checkbox";
+      checkbox.value = client;
+      checkbox.checked = !excludedVisualizationClients.has(client);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) excludedVisualizationClients.delete(client);
+        else excludedVisualizationClients.add(client);
+        refreshWorkerTimeline();
+      });
+      label.append(checkbox, document.createTextNode(client));
+      visualizationClientOptions.append(label);
+    }
+    visualizationClientOptions.setAttribute("aria-disabled", String(clients.length === 0));
   }
 
   function refreshWorkerTimeline() {
     workerTimeline.replaceChildren();
-    const workers = [...selectedVisualizationWorkers].filter((worker) => config?.[worker]);
+    const configuredWorkers = Object.keys(config || {}).filter(
+      (key) => key !== "timezone" && key !== "skip_dates"
+    );
+    const workers = (selectedVisualizationWorkers.size > 0
+      ? [...selectedVisualizationWorkers]
+      : configuredWorkers
+    ).filter((worker) => config?.[worker]);
     if (workers.length === 0) {
       workerTimeline.append(element("p", "timeline-empty", "Add a worker to view its weekly schedule."));
       return;
     }
-    workerTimeline.append(renderWorkerTimeline(workers.map((worker) => [worker, config[worker]])).panel);
+    const workerConfigs = workers.map((worker) => {
+      const filteredConfig = Object.fromEntries(
+        Object.entries(config[worker]).filter(([client]) =>
+          client === "payload" || excludedVisualizationClients.size === 0 ||
+          !excludedVisualizationClients.has(client)
+        )
+      );
+      return [worker, filteredConfig];
+    });
+    const visibleClientCount = workerConfigs.reduce(
+      (count, [, workerConfig]) =>
+        count + Object.keys(workerConfig).filter((client) => client !== "payload").length,
+      0
+    );
+    if (visibleClientCount === 0) {
+      workerTimeline.append(element("p", "timeline-empty", "No clients selected. Select a client to view its schedule."));
+      return;
+    }
+    workerTimeline.append(renderWorkerTimeline(workerConfigs).panel);
   }
 
   function updateAddWorkerOptions() {
@@ -854,6 +1055,7 @@
       const result = await request("GET");
       config = result.config;
       config.timezone = scheduleTimezone;
+      initializeCollapsedSections(config);
       const hasWorkerDirectory = Array.isArray(result.available_workers);
       availableWorkers = hasWorkerDirectory
         ? result.available_workers

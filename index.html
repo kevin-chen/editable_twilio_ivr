@@ -44,14 +44,18 @@
         <section class="worker-visualization">
           <div class="visualization-heading">
             <h2>Weekly schedule</h2>
-            <button id="visualization-collapse" class="button button-quiet worker-collapse" type="button" aria-expanded="true" aria-controls="visualization-content">Collapse</button>
+            <button id="visualization-collapse" class="button button-quiet worker-collapse" type="button" aria-expanded="false" aria-controls="visualization-content">Expand</button>
           </div>
-          <div id="visualization-content">
+          <div id="visualization-content" hidden>
             <div class="visualization-worker-selector">
-              <span class="visualization-worker-label">Select workers</span>
+              <span class="visualization-worker-label">Optional worker filter</span>
               <div id="visualization-worker-options" class="visualization-worker-options" role="group" aria-label="Workers to display"></div>
             </div>
-            <p class="visualization-help">Select one or more workers to compare their schedules.</p>
+            <div class="visualization-worker-selector">
+              <span class="visualization-worker-label">Filter clients</span>
+              <div id="visualization-client-options" class="visualization-worker-options" role="group" aria-label="Clients to display"></div>
+            </div>
+            <p class="visualization-help">Leave workers unchecked to include everyone. Choose clients independently to filter the chart.</p>
             <div id="worker-timeline"></div>
           </div>
         </section>
