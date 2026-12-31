@@ -94,7 +94,7 @@
       if (worker === "timezone" || worker === "skip_dates") continue;
       for (const [client, clientConfig] of Object.entries(workerConfig)) {
         for (const [shift, shiftConfig] of Object.entries(clientConfig)) {
-          if (shift === "payload") continue;
+          if (shift === "payload" || shift === "enabled") continue;
           for (const phase of ["Start", "End"]) {
             if (!shiftConfig[phase]) continue;
             const name = eventBridgeScheduleName(worker, client, shift, phase);
@@ -204,6 +204,10 @@
       const employeeSection = element("section", "employee-section");
       const sectionHeading = element("div", "employee-section-heading");
       sectionHeading.append(element("h3", "worker-section-title", employee));
+      const workerSectionControls = element("div", "worker-section-controls");
+      const removeWorkerButton = element("button", "button button-danger", "Remove worker");
+      removeWorkerButton.type = "button";
+      removeWorkerButton.classList.toggle("hidden", collapsedWorkers.has(employee));
       const collapseButton = element(
         "button",
         "button button-quiet worker-collapse",
@@ -218,10 +222,12 @@
         else collapsedWorkers.add(employee);
         const collapsed = collapsedWorkers.has(employee);
         workerContent.classList.toggle("hidden", collapsed);
+        removeWorkerButton.classList.toggle("hidden", collapsed);
         collapseButton.textContent = collapsed ? "Expand" : "Collapse";
         collapseButton.setAttribute("aria-expanded", String(!collapsed));
       });
-      sectionHeading.append(collapseButton);
+      workerSectionControls.append(collapseButton);
+      sectionHeading.append(workerSectionControls);
       employeeSection.append(sectionHeading);
       const employeeHeading = element("div", "employee-heading");
       const workerNameLabel = element("label", "entity-name-label employee-title", "Worker name");
@@ -239,9 +245,6 @@
         workerSelect.append(unavailable);
       }
       workerNameLabel.append(workerSelect);
-      const workerActions = element("div", "entity-actions");
-      const removeWorkerButton = element("button", "button button-danger", "Remove worker");
-      removeWorkerButton.type = "button";
       removeWorkerButton.addEventListener("click", () => {
         if (scheduledPhaseCount(config) - scheduledPhaseCountInWorker(employeeConfig) < 1) {
           setStatus("At least one scheduled clock-in or clock-out must remain.", "error");
@@ -256,7 +259,7 @@
         render();
         setStatus("Worker removed. Save to delete its EventBridge schedules.", "success");
       });
-      workerActions.append(removeWorkerButton);
+      workerSectionControls.append(removeWorkerButton);
       workerSelect.addEventListener("change", () => {
         const nextWorker = workerSelect.value;
         if (nextWorker === employee) return;
@@ -282,11 +285,13 @@
         markChanged();
         render();
       });
-      employeeHeading.append(workerNameLabel, workerActions);
+      employeeHeading.append(workerNameLabel);
       workerContent.append(employeeHeading);
       for (const [client, clientConfig] of Object.entries(employeeConfig)) {
         const clientStateKey = `${employee}/${client}`;
         const clientSection = element("div", "client-section");
+        const clientEnabled = clientConfig.enabled !== false;
+        clientSection.classList.toggle("is-disabled", !clientEnabled);
         const clientHeading = element("div", "client-heading");
         const clientLabel = element("label", "entity-name-label client-title", "Client name");
         const clientInput = element("input", "entity-name-input");
@@ -333,7 +338,9 @@
           }
         });
         clientHeading.append(clientLabel);
-        const clientActions = element("div", "entity-actions");
+        const clientHeadingActions = element("div", "client-heading-actions");
+        const clientActions = element("div", "client-actions");
+        clientActions.classList.toggle("hidden", collapsedClients.has(clientStateKey));
         const clientCollapseButton = element(
           "button",
           "button button-quiet collapse-toggle",
@@ -348,12 +355,30 @@
           else collapsedClients.add(clientStateKey);
           const collapsed = collapsedClients.has(clientStateKey);
           clientContent.classList.toggle("hidden", collapsed);
+          clientActions.classList.toggle("hidden", collapsed);
           clientCollapseButton.textContent = collapsed ? "Expand" : "Collapse";
           clientCollapseButton.setAttribute("aria-expanded", String(!collapsed));
         });
         const addButton = element("button", "button button-quiet add-schedule", "Add schedule");
         addButton.type = "button";
         addButton.addEventListener("click", () => addSchedule(employee, client, clientConfig));
+        const clientEnabledButton = element(
+          "button",
+          `button entity-enabled-toggle ${clientEnabled ? "button-danger" : "button-quiet"}`,
+          clientEnabled ? "Disable client" : "Enable client"
+        );
+        clientEnabledButton.type = "button";
+        clientEnabledButton.setAttribute("aria-pressed", String(clientEnabled));
+        clientEnabledButton.addEventListener("click", () => {
+          clientConfig.enabled = !clientEnabled;
+          markChanged();
+          render();
+        });
+        const clientStatus = element(
+          "span",
+          `entity-status${clientEnabled ? "" : " is-disabled"}`,
+          clientEnabled ? "Enabled" : "Disabled"
+        );
         const removeClientButton = element("button", "button button-danger", "Remove client");
         removeClientButton.type = "button";
         removeClientButton.addEventListener("click", () => {
@@ -374,15 +399,39 @@
           render();
           setStatus("Client removed. Save to delete its EventBridge schedules.", "success");
         });
-        clientActions.append(clientCollapseButton, addButton, removeClientButton);
-        clientHeading.append(clientActions);
+        clientActions.append(addButton, clientEnabledButton, removeClientButton);
+        clientHeadingActions.append(clientCollapseButton, clientActions);
+        clientHeading.append(clientHeadingActions);
         clientSection.append(clientHeading);
+        const clientStatusRow = element("div", "entity-status-row");
+        clientStatusRow.append(clientStatus);
+        clientSection.append(clientStatusRow);
         clientContent.append(renderSkipDates(employee, client, clientStateKey));
         clientContent.append(renderCallSettings(employee, clientConfig, clientStateKey));
         for (const [shiftName, shift] of Object.entries(clientConfig)) {
-          if (shiftName === "payload") continue;
+          if (shiftName === "payload" || shiftName === "enabled") continue;
           const shiftCard = element("article", "panel shift-card");
+          const shiftEnabled = shift.enabled !== false;
+          const effectiveEnabled = clientEnabled && shiftEnabled;
+          shiftCard.classList.toggle("is-disabled", !effectiveEnabled);
           const shiftActions = element("div", "shift-actions");
+          const shiftStatus = element(
+            "span",
+            `entity-status${effectiveEnabled ? "" : " is-disabled"}`,
+            effectiveEnabled ? "Enabled" : clientEnabled ? "Disabled" : "Client disabled"
+          );
+          const shiftEnabledButton = element(
+            "button",
+            `button entity-enabled-toggle ${shiftEnabled ? "button-danger" : "button-quiet"}`,
+            shiftEnabled ? "Disable shift" : "Enable shift"
+          );
+          shiftEnabledButton.type = "button";
+          shiftEnabledButton.setAttribute("aria-pressed", String(shiftEnabled));
+          shiftEnabledButton.addEventListener("click", () => {
+            shift.enabled = !shiftEnabled;
+            markChanged();
+            render();
+          });
           const removeButton = element("button", "button button-danger", "Remove shift");
           removeButton.type = "button";
           removeButton.addEventListener("click", () => {
@@ -401,8 +450,11 @@
             render();
             setStatus("Shift removed. Save to delete its EventBridge schedules.", "success");
           });
-          shiftActions.append(removeButton);
+          shiftActions.append(shiftEnabledButton, removeButton);
           shiftCard.append(shiftActions);
+          const shiftStatusRow = element("div", "entity-status-row");
+          shiftStatusRow.append(shiftStatus);
+          shiftCard.append(shiftStatusRow);
           const phases = element("div", "phase-grid");
           for (const phase of ["Start", "End"]) {
             if (shift[phase]) {
@@ -620,7 +672,9 @@
     });
     const visibleClientCount = workerConfigs.reduce(
       (count, [, workerConfig]) =>
-        count + Object.keys(workerConfig).filter((client) => client !== "payload").length,
+        count + Object.keys(workerConfig).filter(
+          (client) => client !== "payload" && client !== "enabled"
+        ).length,
       0
     );
     if (visibleClientCount === 0) {
@@ -705,8 +759,10 @@
     });
     const newWorkerConfig = {
       [client]: {
+        enabled: true,
         payload,
         [shiftName]: {
+          enabled: true,
           Start: makePhase("Start", 9),
           End: makePhase("End", 17)
         }
@@ -845,7 +901,7 @@
     const legend = element("div", "timeline-legend");
     const scheduleGroups = workerConfigs.flatMap(([worker, workerConfig]) =>
       Object.entries(workerConfig)
-        .filter(([client]) => client !== "payload")
+        .filter(([client]) => client !== "payload" && client !== "enabled")
         .map(([client, clientConfig]) => ({ worker, client, clientConfig, key: `${worker}/${client}` }))
     );
     const colors = new Map(
@@ -859,6 +915,15 @@
       const swatch = element("span", "timeline-swatch");
       swatch.style.backgroundColor = colors.get(key);
       item.append(swatch, document.createTextNode(`${worker} · ${client}`));
+      legend.append(item);
+    }
+    if (scheduleGroups.some(({ clientConfig }) => clientConfig.enabled === false ||
+        Object.entries(clientConfig).some(([shiftName, shift]) =>
+          shiftName !== "payload" && shiftName !== "enabled" && shift.enabled === false
+        ))) {
+      const item = element("span", "timeline-legend-item");
+      const swatch = element("span", "timeline-swatch timeline-swatch-disabled");
+      item.append(swatch, document.createTextNode("Disabled (not scheduled)"));
       legend.append(item);
     }
 
@@ -917,7 +982,8 @@
     const warnings = [];
     for (const { worker, client, key, clientConfig } of scheduleGroups) {
       for (const [shiftName, shift] of Object.entries(clientConfig)) {
-        if (shiftName === "payload" || !shift.Start?.cron_local || !shift.End?.cron_local) continue;
+        if (shiftName === "payload" || shiftName === "enabled" ||
+            !shift.Start?.cron_local || !shift.End?.cron_local) continue;
         const startCron = shift.Start.cron_local;
         const endCron = shift.End.cron_local;
         const startDays = parseWeekdays(startCron.week_day);
@@ -942,6 +1008,7 @@
             const x = plot.left + currentDay * columnWidth + 3;
             const y = plot.top + offset / 60 * hourHeight;
             const height = visible / 60 * hourHeight;
+            const enabled = clientConfig.enabled !== false && shift.enabled !== false;
             const rectangle = svgNode("rect", {
               x,
               y,
@@ -949,21 +1016,27 @@
               height: Math.max(height, 2),
               rx: 4,
               fill: colors.get(key),
-              class: "timeline-block"
+              class: enabled ? "timeline-block" : "timeline-block timeline-block-disabled"
             });
             const title = svgNode(
               "title",
               {},
-              `${worker} · ${client} · ${weekdays[currentDay][1]} ${String(Math.floor(offset / 60)).padStart(2, "0")}:${String(offset % 60).padStart(2, "0")}–${String(Math.floor((offset + visible) / 60)).padStart(2, "0")}:${String((offset + visible) % 60).padStart(2, "0")}`
+              `${enabled ? "" : "DISABLED · "}${worker} · ${client} · ${shiftName} · ${weekdays[currentDay][1]} ${String(Math.floor(offset / 60)).padStart(2, "0")}:${String(offset % 60).padStart(2, "0")}–${String(Math.floor((offset + visible) / 60)).padStart(2, "0")}:${String((offset + visible) % 60).padStart(2, "0")}`
             );
             rectangle.append(title);
             svg.append(rectangle);
-            if (height >= 28) {
-              svg.append(svgNode("text", {
+            if (height >= 32) {
+              const label = svgNode("text", {
                 x: x + 5,
-                y: y + 15,
+                y: y + 14,
                 class: "timeline-block-label"
-              }, worker));
+              });
+              const lineLabel = (value) => value.length > 18 ? `${value.slice(0, 17)}…` : value;
+              label.append(
+                svgNode("tspan", { x: x + 5, dy: 0 }, lineLabel(worker)),
+                svgNode("tspan", { x: x + 5, dy: 12 }, lineLabel(client))
+              );
+              svg.append(label);
             }
             remaining -= visible;
             currentDay = (currentDay + 1) % 7;
@@ -999,6 +1072,7 @@
       }
     });
     clientConfig[name] = {
+      enabled: true,
       Start: makePhase("Start", 9),
       End: makePhase("End", 17)
     };
@@ -1025,7 +1099,7 @@
 
   function scheduledPhaseCountInClient(clientConfig) {
     return Object.entries(clientConfig).reduce((count, [shiftName, shift]) => {
-      if (shiftName === "payload") return count;
+      if (shiftName === "payload" || shiftName === "enabled") return count;
       return count + ["Start", "End"].filter((phase) => Boolean(shift[phase])).length;
     }, 0);
   }

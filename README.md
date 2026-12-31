@@ -9,6 +9,10 @@ The UI reads and saves the recurring schedule through the configured HTTPS API.
 It supports selecting workers, editing client schedules and call payloads,
 adding workers, and visualizing overlapping weekly schedules. The shared editor
 password is checked by the API and is never stored in this repository.
+Clients and individual shifts can be enabled or disabled without removing their
+configuration. Disabled shifts remain visible in the weekly chart with a muted,
+dashed appearance and are not scheduled to place calls; disabling a client
+disables all its shifts. Existing configurations default to enabled.
 The weekly visualization, worker sections, client sections, skip-date panels,
 and call settings start collapsed after loading the schedule and can be expanded
 independently.
