@@ -20,6 +20,7 @@
   const scheduleTimezone = "America/New_York";
   let password = "";
   let config = null;
+  let readOnly = false;
   let availableWorkers = [];
   const collapsedWorkers = new Set();
   const collapsedClients = new Set();
@@ -49,6 +50,21 @@
   const setStatus = (message, kind = "") => {
     status.textContent = message;
     status.className = kind;
+  };
+  const applyReadOnlyMode = () => {
+    saveButton.hidden = readOnly;
+    addWorkerButton.hidden = readOnly;
+    if (!readOnly) return;
+
+    scheduleList.querySelectorAll("input, select").forEach((control) => {
+      control.disabled = true;
+    });
+    scheduleList.querySelectorAll(".client-actions, .shift-actions").forEach((actions) => {
+      actions.classList.add("hidden");
+    });
+    scheduleList.querySelectorAll("button").forEach((button) => {
+      if (!button.matches(".worker-collapse, .collapse-toggle")) button.hidden = true;
+    });
   };
   const markChanged = () => {
     changed = true;
@@ -476,6 +492,7 @@
     }
     updateVisualizationWorkers();
     updateAddWorkerOptions();
+    applyReadOnlyMode();
   }
 
   function renderSkipDates(worker, client, clientStateKey) {
@@ -1108,6 +1125,7 @@
     password = "";
     config = null;
     availableWorkers = [];
+    readOnly = false;
     changed = false;
     passwordInput.value = "";
     scheduleList.replaceChildren();
@@ -1128,6 +1146,7 @@
     try {
       const result = await request("GET");
       config = result.config;
+      readOnly = result.read_only === true;
       config.timezone = scheduleTimezone;
       initializeCollapsedSections(config);
       const hasWorkerDirectory = Array.isArray(result.available_workers);
@@ -1141,12 +1160,15 @@
       saveButton.disabled = true;
       changed = false;
       setStatus(
-        hasWorkerDirectory
-          ? `Loaded · all times ${scheduleTimezone}`
-          : `Loaded · all times ${scheduleTimezone} · worker choices limited until the API is updated`
+        readOnly
+          ? `Read-only access · all times ${scheduleTimezone}`
+          : hasWorkerDirectory
+            ? `Loaded · all times ${scheduleTimezone}`
+            : `Loaded · all times ${scheduleTimezone} · worker choices limited until the API is updated`
       );
     } catch (error) {
       password = "";
+      readOnly = false;
       setStatus(error.message, "error");
     }
   });
