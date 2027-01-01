@@ -17,10 +17,200 @@
   const visualizationWorkerOptions = document.querySelector("#visualization-worker-options");
   const visualizationClientOptions = document.querySelector("#visualization-client-options");
   const workerTimeline = document.querySelector("#worker-timeline");
+  const languageSelect = document.querySelector("#language");
   const scheduleTimezone = "America/New_York";
   let password = "";
   let config = null;
   let readOnly = false;
+  let statusMessage = "";
+  const translations = {
+    "SCHEDULE MANAGER": "排班管理",
+    "Timesheet schedule": "工时排班",
+    "Review recurring shifts and update their call times.": "查看重复班次并修改通话时间。",
+    "Language": "语言",
+    "Lock": "锁定",
+    "Unlock schedule editor": "解锁排班编辑器",
+    "Enter the editor password to make changes, or the read-only password to view schedules.": "输入编辑密码以修改排班，或输入只读密码以查看排班。",
+    "Password": "密码",
+    "Continue": "继续",
+    "Add worker": "添加员工",
+    "Save schedule": "保存排班",
+    "All schedule times use America/New_York.": "所有排班时间均使用 America/New_York 时区。",
+    "Weekly schedule": "每周排班",
+    "Expand": "展开",
+    "Collapse": "收起",
+    "Optional worker filter": "员工筛选（可选）",
+    "Workers to display": "要显示的员工",
+    "Filter clients": "客户筛选",
+    "Clients to display": "要显示的客户",
+    "Leave workers unchecked to include everyone. Choose clients independently to filter the chart.": "员工不勾选时显示所有员工。客户筛选独立生效。",
+    "NEW WORKER": "新员工",
+    "Close": "关闭",
+    "Choose an XML-configured worker, enter their first client, and set both call payloads.": "选择已配置 XML 的员工，填写其首位客户，并设置开始和结束通话信息。",
+    "Worker": "员工",
+    "First client": "首位客户",
+    "Clock in": "上班打卡",
+    "Clock out": "下班打卡",
+    "Environment": "环境",
+    "Production": "生产环境",
+    "Development": "开发环境",
+    "Production selected: this configuration can place real calls when schedules are enabled.": "已选择生产环境：启用排班后，此配置可能拨打真实电话。",
+    "Call label": "通话名称",
+    "Destination phone number": "目标电话号码",
+    "Twilio caller number": "Twilio 呼叫号码",
+    "Cancel": "取消",
+    "Scheduled calls for this client will be skipped on these dates.": "此客户的排班通话将在以下日期跳过。",
+    "Add date": "添加日期",
+    "Choose a valid date to skip.": "请选择有效的跳过日期。",
+    "No skipped dates.": "没有跳过日期。",
+    "Remove": "移除",
+    "Call settings": "通话设置",
+    "These settings apply to every shift for this worker and client.": "这些设置适用于此员工和客户的所有班次。",
+    "XML template": "XML 模板",
+    "Time": "时间",
+    "Repeats on": "重复日期",
+    "Client name": "客户名称",
+    "Worker name": "员工名称",
+    "Remove worker": "移除员工",
+    "Remove client": "移除客户",
+    "Remove shift": "移除班次",
+    "Add schedule": "添加班次",
+    "Disable client": "停用客户",
+    "Enable client": "启用客户",
+    "Disable shift": "停用班次",
+    "Enable shift": "启用班次",
+    "Enabled": "已启用",
+    "Disabled": "已停用",
+    "Client disabled": "客户已停用",
+    "Disabled (not scheduled)": "已停用（不会排班）",
+    "Sunday": "星期日",
+    "Monday": "星期一",
+    "Tuesday": "星期二",
+    "Wednesday": "星期三",
+    "Thursday": "星期四",
+    "Friday": "星期五",
+    "Saturday": "星期六",
+    "Sun": "周日",
+    "Mon": "周一",
+    "Tue": "周二",
+    "Wed": "周三",
+    "Thu": "周四",
+    "Fri": "周五",
+    "Sat": "周六",
+    "Add a worker to view its weekly schedule.": "添加员工以查看每周排班。",
+    "No clients selected. Select a client to view its schedule.": "未选择客户。请选择客户以查看排班。",
+    "Enter both phone numbers using E.164 format, such as +17185551234.": "请输入 E.164 格式的电话号码，例如 +17185551234。",
+    "Read-only access": "只读访问",
+    "Unsaved changes": "更改尚未保存",
+    "At least one scheduled clock-in or clock-out must remain.": "必须至少保留一个已排班的上班或下班打卡。",
+    "Worker, client, and shift configuration names are too long. Shorten one or more names.": "员工、客户或班次名称过长。请缩短其中一个或多个名称。",
+    "Worker, client, and shift configuration names must generate unique schedules. Adjust the conflicting names.": "员工、客户和班次名称生成了重复排班。请修改冲突的名称。",
+    "Client names must be 1–32 letters, numbers, spaces, underscores, or hyphens.": "客户名称须为 1–32 个字符，只能包含字母、数字、空格、下划线或连字符。",
+    "Worker names must be 1–32 letters, numbers, spaces, underscores, or hyphens.": "员工名称须为 1–32 个字符，只能包含字母、数字、空格、下划线或连字符。",
+    "That client already exists for this worker.": "此员工已存在该客户。",
+    "Unsupported weekday expression:": "不支持的星期表达式：",
+    "Shift name": "班次名称",
+    "Start": "开始",
+    "End": "结束",
+    "Enter a call label of 1–128 characters.": "请输入 1–128 个字符的通话名称。",
+    "Worker removed. Save to delete its EventBridge schedules.": "员工已移除。保存后将删除其 EventBridge 排班。",
+    "That worker already has a schedule section.": "该员工已存在排班区域。",
+    "That client name already exists for this worker.": "此员工已存在同名客户。",
+    "Client removed. Save to delete its EventBridge schedules.": "客户已移除。保存后将删除其 EventBridge 排班。",
+    "Shift removed. Save to delete its EventBridge schedules.": "班次已移除。保存后将删除其 EventBridge 排班。",
+    "Added a Monday 09:00–17:00 schedule. Edit its days and times before saving.": "已添加星期一 09:00–17:00 的班次。请在保存前修改日期和时间。",
+    "Select an available XML-configured worker.": "请选择可用且已配置 XML 的员工。",
+    "Worker added with a Monday 09:00–17:00 shift. Review its settings, then save.": "已添加员工及星期一 09:00–17:00 的班次。请检查设置后保存。",
+    "The API URL has not been configured yet.": "尚未配置 API 地址。",
+    "Loading schedule…": "正在加载排班…",
+    "Saving and updating call schedules…": "正在保存并更新通话排班…",
+    "Saved. EventBridge schedules are up to date.": "已保存。EventBridge 排班已更新。",
+    "The API must provide unassigned XML-configured workers before you can add one.": "添加员工前，API 必须提供尚未分配且已配置 XML 的员工。",
+    "Schedule editor": "排班编辑器",
+    "Worker and client filters work independently: leaving workers unchecked includes all workers, while selected clients are shown for every matching worker.": "员工和客户筛选独立生效：员工不勾选时显示所有员工，所选客户会显示其所有匹配员工的排班。",
+    "Schedule name": "排班名称",
+    "Incorrect password.": "密码错误。",
+    "Schedule configuration has not been initialized.": "排班配置尚未初始化。",
+    "Read-only access cannot save schedule changes.": "只读访问无法保存排班更改。",
+    "Selected workers' weekly schedules, days across and time from midnight to midnight": "所选员工的每周排班，横向显示星期，纵向显示从午夜到午夜的时间。",
+    "Missing clock-in phase.": "缺少上班打卡。",
+    "Missing clock-out phase.": "缺少下班打卡。",
+    "Unsupported weekday expression for clock-in or clock-out.": "上班或下班使用了不支持的星期表达式。",
+  };
+  let language = localStorage.getItem("schedule-editor-language") === "zh" ? "zh" : "en";
+  languageSelect.value = language;
+
+  const translate = (text) => {
+    if (typeof text !== "string") return text;
+    const english = Object.hasOwn(translations, text)
+      ? text
+      : Object.keys(translations).find((key) => translations[key] === text) || text;
+    if (language !== "zh") return english;
+    if (translations[english]) return translations[english];
+    let match = english.match(/^Skip dates \((\d+)\)$/);
+    if (match) return `跳过日期（${match[1]}）`;
+    match = english.match(/^Loaded · all times (.+) · worker choices limited until the API is updated$/);
+    if (match) return `已加载 · 所有时间均为 ${match[1]} · 更新 API 前员工选项有限`;
+    match = english.match(/^(Read-only access|Loaded) · all times (.+)$/);
+    if (match) return `${match[1] === "Loaded" ? "已加载" : "只读访问"} · 所有时间均为 ${match[2]}`;
+    match = english.match(/^Choose an available XML-configured worker to add\.$/);
+    if (match) return "请选择可添加的 XML 配置员工。";
+    match = english.match(/^Remove (.+)\? Its clients and EventBridge schedules will be deleted when you save\.$/);
+    if (match) return `移除 ${match[1]}？保存后将删除其客户和 EventBridge 排班。`;
+    match = english.match(/^Remove (.+)\? Its shifts and EventBridge schedules will be deleted when you save\.$/);
+    if (match) return `移除 ${match[1]}？保存后将删除其班次和 EventBridge 排班。`;
+    match = english.match(/^Remove this shift\? Its EventBridge schedules will be deleted when you save\.$/);
+    if (match) return "移除此班次？保存后将删除其 EventBridge 排班。";
+    match = english.match(/^Skip date (.+) for (.+) \/ (.+)$/);
+    if (match) return `移除 ${match[1]} 对 ${match[2]} / ${match[3]} 的跳过日期`;
+    match = english.match(/^(.+) is already skipped for (.+) \/ (.+)\.$/);
+    if (match) return `${match[1]} 已在 ${match[2]} / ${match[3]} 的跳过日期中。`;
+    match = english.match(/^(.+) does not have a complete worker XML configuration\.$/);
+    if (match) return `${match[1]} 尚未配置完整的员工 XML 文件。`;
+    match = english.match(/^(.+) · (.+): unsupported weekday expression for a shift\.$/);
+    if (match) return `${match[1]} · ${match[2]}：班次使用了不支持的星期表达式。`;
+    match = english.match(/^(.+) · (.+): clock-in and clock-out days differ; displayed by clock-in day\.$/);
+    if (match) return `${match[1]} · ${match[2]}：上班和下班日期不同；图表按上班日期显示。`;
+    match = english.match(/^Clock-in days \((.+)\) differ from clock-out days \((.+)\)\.$/);
+    if (match) return `上班日期（${match[1]}）与下班日期（${match[2]}）不一致。`;
+    match = english.match(/^(.+) · (.+) · (.+): (.+)$/);
+    if (match) return `${match[1]} · ${match[2]} · ${match[3]}：${translate(match[4])}`;
+    match = english.match(/^Unsupported weekday expression: (.+)$/);
+    if (match) return `不支持的星期表达式：${match[1]}`;
+    match = english.match(/^Remove skipped date (.+) for (.+) \/ (.+)$/);
+    if (match) return `移除 ${match[1]} 对 ${match[2]} / ${match[3]} 的跳过日期`;
+    match = english.match(/^Date to skip for (.+) \/ (.+)$/);
+    if (match) return `为 ${match[1]} / ${match[2]} 跳过的日期`;
+    match = english.match(/^(.+) call label must be 1–128 characters\.$/);
+    if (match) return `${match[1]} 通话名称须为 1–128 个字符。`;
+    match = english.match(/^(.+) phone numbers must use E\.164 format, such as (\+\d+)\.$/);
+    if (match) return `${match[1]}电话号码须使用 E.164 格式，例如 ${match[2]}。`;
+    return english;
+  };
+  const translateAttributes = () => {
+    document.querySelectorAll("[aria-label]").forEach((node) => {
+      node.setAttribute("aria-label", translate(node.getAttribute("aria-label")));
+    });
+  };
+  const translatePage = () => {
+    document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const trimmed = node.nodeValue.trim();
+      if (trimmed) node.nodeValue = node.nodeValue.replace(trimmed, translate(trimmed));
+    }
+    translateAttributes();
+    document.title = translate("Timesheet schedule");
+  };
+  languageSelect.addEventListener("change", () => {
+    language = languageSelect.value;
+    localStorage.setItem("schedule-editor-language", language);
+    translatePage();
+    if (config) render();
+    setStatus(statusMessage, status.className);
+  });
+  translatePage();
   let availableWorkers = [];
   const collapsedWorkers = new Set();
   const collapsedClients = new Set();
@@ -33,7 +223,7 @@
   visualizationCollapse.addEventListener("click", () => {
     const expanded = visualizationCollapse.getAttribute("aria-expanded") === "true";
     visualizationCollapse.setAttribute("aria-expanded", String(!expanded));
-    visualizationCollapse.textContent = expanded ? "Expand" : "Collapse";
+    visualizationCollapse.textContent = translate(expanded ? "Expand" : "Collapse");
     visualizationContent.hidden = expanded;
   });
 
@@ -44,16 +234,18 @@
   const element = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
+    if (text !== undefined) node.textContent = translate(text);
     return node;
   };
   const setStatus = (message, kind = "") => {
-    status.textContent = message;
+    statusMessage = message;
+    status.textContent = translate(message);
     status.className = kind;
   };
   const applyReadOnlyMode = () => {
     saveButton.hidden = readOnly;
     addWorkerButton.hidden = readOnly;
+    editorPanel.classList.toggle("read-only", readOnly);
     if (!readOnly) return;
 
     scheduleList.querySelectorAll("input, select").forEach((control) => {
@@ -88,7 +280,7 @@
         collapsedSkipDates.add(key);
       }
     }
-    visualizationCollapse.textContent = "Expand";
+    visualizationCollapse.textContent = translate("Expand");
     visualizationCollapse.setAttribute("aria-expanded", "false");
     visualizationContent.hidden = true;
   };
@@ -159,6 +351,30 @@
     return selected;
   }
 
+  function getShiftWarnings(shift) {
+    const warnings = [];
+    if (!shift.Start) warnings.push("Missing clock-in phase.");
+    if (!shift.End) warnings.push("Missing clock-out phase.");
+    if (!shift.Start || !shift.End) return warnings;
+
+    const startDays = parseWeekdays(shift.Start.cron_local?.week_day);
+    const endDays = parseWeekdays(shift.End.cron_local?.week_day);
+    if (!startDays || !endDays) {
+      warnings.push("Unsupported weekday expression for clock-in or clock-out.");
+      return warnings;
+    }
+    const orderedDays = (days) => [...days]
+      .sort((left, right) => Number(left) - Number(right))
+      .map((day) => weekdays[Number(day) - 1][1])
+      .join(", ");
+    const startSummary = orderedDays(startDays);
+    const endSummary = orderedDays(endDays);
+    if (startSummary !== endSummary) {
+      warnings.push(`Clock-in days (${startSummary}) differ from clock-out days (${endSummary}).`);
+    }
+    return warnings;
+  }
+
   function formatTime(cron) {
     return `${String(cron.hour).padStart(2, "0")}:${String(cron.minute).padStart(2, "0")}`;
   }
@@ -190,7 +406,7 @@
       checkbox.type = "checkbox";
       checkbox.checked = selected ? selected.has(value) : false;
       checkbox.disabled = selected === null;
-      wrapper.append(checkbox, document.createTextNode(label));
+      wrapper.append(checkbox, document.createTextNode(translate(label)));
       days.append(wrapper);
       checks.set(value, checkbox);
     }
@@ -239,7 +455,7 @@
         const collapsed = collapsedWorkers.has(employee);
         workerContent.classList.toggle("hidden", collapsed);
         removeWorkerButton.classList.toggle("hidden", collapsed);
-        collapseButton.textContent = collapsed ? "Expand" : "Collapse";
+        collapseButton.textContent = translate(collapsed ? "Expand" : "Collapse");
         collapseButton.setAttribute("aria-expanded", String(!collapsed));
       });
       workerSectionControls.append(collapseButton);
@@ -372,7 +588,7 @@
           const collapsed = collapsedClients.has(clientStateKey);
           clientContent.classList.toggle("hidden", collapsed);
           clientActions.classList.toggle("hidden", collapsed);
-          clientCollapseButton.textContent = collapsed ? "Expand" : "Collapse";
+          clientCollapseButton.textContent = translate(collapsed ? "Expand" : "Collapse");
           clientCollapseButton.setAttribute("aria-expanded", String(!collapsed));
         });
         const addButton = element("button", "button button-quiet add-schedule", "Add schedule");
@@ -471,6 +687,12 @@
           const shiftStatusRow = element("div", "entity-status-row");
           shiftStatusRow.append(shiftStatus);
           shiftCard.append(shiftStatusRow);
+          const warnings = getShiftWarnings(shift);
+          if (warnings.length) {
+            const warningList = element("ul", "schedule-warning-list");
+            warnings.forEach((warning) => warningList.append(element("li", "schedule-warning", warning)));
+            shiftCard.append(warningList);
+          }
           const phases = element("div", "phase-grid");
           for (const phase of ["Start", "End"]) {
             if (shift[phase]) {
@@ -493,6 +715,7 @@
     updateVisualizationWorkers();
     updateAddWorkerOptions();
     applyReadOnlyMode();
+    translateAttributes();
   }
 
   function renderSkipDates(worker, client, clientStateKey) {
@@ -514,7 +737,7 @@
       else collapsedSkipDates.add(clientStateKey);
       const collapsed = collapsedSkipDates.has(clientStateKey);
       content.classList.toggle("hidden", collapsed);
-      toggleButton.textContent = collapsed ? "Expand" : "Collapse";
+      toggleButton.textContent = translate(collapsed ? "Expand" : "Collapse");
       toggleButton.setAttribute("aria-expanded", String(!collapsed));
     });
     heading.append(toggleButton);
@@ -820,7 +1043,7 @@
       else collapsedCallSettings.add(clientStateKey);
       const collapsed = collapsedCallSettings.has(clientStateKey);
       content.classList.toggle("hidden", collapsed);
-      toggleButton.textContent = collapsed ? "Expand" : "Collapse";
+      toggleButton.textContent = translate(collapsed ? "Expand" : "Collapse");
       toggleButton.setAttribute("aria-expanded", String(!collapsed));
     });
     heading.append(toggleButton);
@@ -948,14 +1171,14 @@
     svg.setAttribute("class", "weekly-timeline");
     svg.setAttribute("viewBox", "0 0 960 570");
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "Selected workers' weekly schedules, days across and time from midnight to midnight");
+    svg.setAttribute("aria-label", translate("Selected workers' weekly schedules, days across and time from midnight to midnight"));
     const plot = { left: 56, top: 52, width: 896, height: 480 };
     const columnWidth = plot.width / 7;
     const hourHeight = plot.height / 24;
     const svgNode = (tag, attributes, text) => {
       const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
       for (const [key, value] of Object.entries(attributes || {})) node.setAttribute(key, value);
-      if (text !== undefined) node.textContent = text;
+      if (text !== undefined) node.textContent = translate(text);
       return node;
     };
 
@@ -999,19 +1222,16 @@
     const warnings = [];
     for (const { worker, client, key, clientConfig } of scheduleGroups) {
       for (const [shiftName, shift] of Object.entries(clientConfig)) {
-        if (shiftName === "payload" || shiftName === "enabled" ||
-            !shift.Start?.cron_local || !shift.End?.cron_local) continue;
+        if (shiftName === "payload" || shiftName === "enabled") continue;
+        for (const warning of getShiftWarnings(shift)) {
+          warnings.push(`${worker} · ${client} · ${shiftName}: ${warning}`);
+        }
+        if (!shift.Start?.cron_local || !shift.End?.cron_local) continue;
         const startCron = shift.Start.cron_local;
         const endCron = shift.End.cron_local;
         const startDays = parseWeekdays(startCron.week_day);
         const endDays = parseWeekdays(endCron.week_day);
-        if (!startDays || !endDays) {
-          warnings.push(`${worker} · ${client}: unsupported weekday expression for a shift.`);
-          continue;
-        }
-        if ([...startDays].some((day) => !endDays.has(day)) || [...endDays].some((day) => !startDays.has(day))) {
-          warnings.push(`${worker} · ${client}: clock-in and clock-out days differ; displayed by clock-in day.`);
-        }
+        if (!startDays || !endDays) continue;
         const startMinute = Number(startCron.hour) * 60 + Number(startCron.minute);
         const endMinute = Number(endCron.hour) * 60 + Number(endCron.minute);
         const duration = endMinute <= startMinute ? endMinute + 1440 - startMinute : endMinute - startMinute;
@@ -1038,7 +1258,7 @@
             const title = svgNode(
               "title",
               {},
-              `${enabled ? "" : "DISABLED · "}${worker} · ${client} · ${shiftName} · ${weekdays[currentDay][1]} ${String(Math.floor(offset / 60)).padStart(2, "0")}:${String(offset % 60).padStart(2, "0")}–${String(Math.floor((offset + visible) / 60)).padStart(2, "0")}:${String((offset + visible) % 60).padStart(2, "0")}`
+              `${enabled ? "" : `${translate("Disabled")} · `}${worker} · ${client} · ${shiftName} · ${translate(weekdays[currentDay][1])} ${String(Math.floor(offset / 60)).padStart(2, "0")}:${String(offset % 60).padStart(2, "0")}–${String(Math.floor((offset + visible) / 60)).padStart(2, "0")}:${String((offset + visible) % 60).padStart(2, "0")}`
             );
             rectangle.append(title);
             svg.append(rectangle);

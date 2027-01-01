@@ -27,6 +27,9 @@ button, input { font: inherit; }
   justify-content: space-between;
   gap: 16px;
 }
+.topbar-actions { display: flex; align-items: center; gap: 12px; }
+.language-picker { display: flex; align-items: center; gap: 7px; color: #475467; font-size: 13px; font-weight: 650; }
+.language-picker .call-input { width: auto; min-height: 36px; }
 
 .eyebrow {
   margin: 0 0 8px;
@@ -122,6 +125,9 @@ input:focus-visible, button:focus-visible {
 .timeline-block-disabled { fill-opacity: .16; stroke: #667085; stroke-dasharray: 4 3; stroke-width: 1.5; }
 .timeline-block-label { fill: #fff; font-size: 10px; font-weight: 700; pointer-events: none; }
 .timeline-warning { margin: 10px 0 0; color: #8a4b08; font-size: 12px; }
+.schedule-warning-list { margin: 12px 0 0; padding-left: 22px; color: #9a3412; font-size: 13px; }
+.schedule-warning { margin: 4px 0; }
+.schedule-warning::marker { color: #dc6803; }
 .timeline-empty { margin: 0; color: #667085; font-size: 14px; }
 .employee-heading { justify-content: flex-start; margin-bottom: 18px; }
 .employee-title { font-size: 13px; font-weight: 650; }
@@ -199,6 +205,9 @@ input:focus-visible, button:focus-visible {
   font-size: 12px;
 }
 .weekday input { margin: 0; accent-color: #4057a6; }
+.read-only .weekday { border-color: #98a2b3; color: #344054; font-weight: 650; }
+.read-only .weekday:has(input:checked) { border-color: #4057a6; background: #e8edff; color: #233b80; }
+.read-only .weekday input { opacity: 1; accent-color: #4057a6; }
 .warning { margin-bottom: 12px; font-size: 12px; }
 .hidden { display: none !important; }
 
@@ -207,6 +216,7 @@ input:focus-visible, button:focus-visible {
   .phase-grid { grid-template-columns: 1fr; }
   .call-settings-grid { grid-template-columns: 1fr; }
   .visualization-heading { align-items: flex-start; }
+  .topbar-actions { align-items: flex-end; flex-direction: column; gap: 8px; }
   .visualization-worker-selector { grid-template-columns: 1fr; }
   .visualization-worker-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .visualization-worker-option { min-height: 42px; }
