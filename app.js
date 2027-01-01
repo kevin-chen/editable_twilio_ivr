@@ -37,6 +37,8 @@
     "Save schedule": "保存排班",
     "All schedule times use America/New_York.": "所有排班时间均使用 America/New_York 时区。",
     "Weekly schedule": "每周排班",
+    "Weekly total:": "每周总计：",
+    "Shift hours unavailable": "无法计算班次时长",
     "Expand": "展开",
     "Collapse": "收起",
     "Optional worker filter": "员工筛选（可选）",
@@ -173,6 +175,14 @@
     if (match) return `${match[1]} · ${match[2]}：上班和下班日期不同；图表按上班日期显示。`;
     match = english.match(/^Clock-in days \((.+)\) differ from clock-out days \((.+)\)\.$/);
     if (match) return `上班日期（${match[1]}）与下班日期（${match[2]}）不一致。`;
+    match = english.match(/^(.+) h\/session · (.+) h\/week$/);
+    if (match) return `每班次 ${match[1]} 小时 · 每周 ${match[2]} 小时`;
+    match = english.match(/^(.+) h\/week$/);
+    if (match) return `每周 ${match[1]} 小时`;
+    match = english.match(/^Weekly total: (.+) h$/);
+    if (match) return `每周总计：${match[1]} 小时`;
+    match = english.match(/^(\d+(?:\.\d+)?) h$/);
+    if (match) return `${match[1]} 小时`;
     match = english.match(/^(.+) · (.+) · (.+): (.+)$/);
     if (match) return `${match[1]} · ${match[2]} · ${match[3]}：${translate(match[4])}`;
     match = english.match(/^Unsupported weekday expression: (.+)$/);
@@ -351,6 +361,50 @@
     return selected;
   }
 
+  function getShiftDuration(shift) {
+    const start = shift.Start?.cron_local;
+    const end = shift.End?.cron_local;
+    if (!start || !end) return null;
+    const startDays = parseWeekdays(start.week_day);
+    const endDays = parseWeekdays(end.week_day);
+    const startHour = Number(start.hour);
+    const startMinute = Number(start.minute);
+    const endHour = Number(end.hour);
+    const endMinute = Number(end.minute);
+    if (
+      !startDays || !endDays ||
+      ![startHour, startMinute, endHour, endMinute].every(Number.isInteger) ||
+      startHour < 0 || startHour > 23 || endHour < 0 || endHour > 23 ||
+      startMinute < 0 || startMinute > 59 || endMinute < 0 || endMinute > 59
+    ) return null;
+    const startTotal = startHour * 60 + startMinute;
+    const endTotal = endHour * 60 + endMinute;
+    const minutes = endTotal <= startTotal
+      ? endTotal + 1440 - startTotal
+      : endTotal - startTotal;
+    return { minutes, weeklyMinutes: minutes * startDays.size };
+  }
+
+  function formatHours(minutes) {
+    const hours = Math.round(minutes / 30) / 2;
+    return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
+  }
+
+  function getClientWeeklyMinutes(clientConfig) {
+    if (clientConfig.enabled === false) return 0;
+    return Object.entries(clientConfig).reduce((total, [shiftName, shift]) => {
+      if (shiftName === "payload" || shiftName === "enabled" || shift.enabled === false) return total;
+      return total + (getShiftDuration(shift)?.weeklyMinutes || 0);
+    }, 0);
+  }
+
+  function getWorkerWeeklyMinutes(workerConfig) {
+    return Object.entries(workerConfig).reduce((total, [client, clientConfig]) => {
+      if (client === "payload" || client === "enabled") return total;
+      return total + getClientWeeklyMinutes(clientConfig);
+    }, 0);
+  }
+
   function getShiftWarnings(shift) {
     const warnings = [];
     if (!shift.Start) warnings.push("Missing clock-in phase.");
@@ -436,6 +490,11 @@
       const employeeSection = element("section", "employee-section");
       const sectionHeading = element("div", "employee-section-heading");
       sectionHeading.append(element("h3", "worker-section-title", employee));
+      const workerWeeklyHours = element("span", "worker-weekly-hours");
+      const updateWorkerWeeklyHours = () => {
+        workerWeeklyHours.textContent = translate(`Weekly total: ${formatHours(getWorkerWeeklyMinutes(employeeConfig))} h`);
+      };
+      updateWorkerWeeklyHours();
       const workerSectionControls = element("div", "worker-section-controls");
       const removeWorkerButton = element("button", "button button-danger", "Remove worker");
       removeWorkerButton.type = "button";
@@ -519,6 +578,9 @@
       });
       employeeHeading.append(workerNameLabel);
       workerContent.append(employeeHeading);
+      const workerHoursSummary = element("div", "worker-hours-summary");
+      workerHoursSummary.append(workerWeeklyHours);
+      workerContent.append(workerHoursSummary);
       for (const [client, clientConfig] of Object.entries(employeeConfig)) {
         const clientStateKey = `${employee}/${client}`;
         const clientSection = element("div", "client-section");
@@ -685,7 +747,16 @@
           shiftActions.append(shiftEnabledButton, removeButton);
           shiftCard.append(shiftActions);
           const shiftStatusRow = element("div", "entity-status-row");
+          const shiftHours = element("span", "shift-hours");
+          const updateShiftHours = () => {
+            const duration = getShiftDuration(shift);
+            shiftHours.textContent = duration
+              ? translate(`${formatHours(duration.minutes)} h/session · ${formatHours(effectiveEnabled ? duration.weeklyMinutes : 0)} h/week`)
+              : translate("Shift hours unavailable");
+          };
+          updateShiftHours();
           shiftStatusRow.append(shiftStatus);
+          shiftStatusRow.append(shiftHours);
           shiftCard.append(shiftStatusRow);
           const warnings = getShiftWarnings(shift);
           if (warnings.length) {
@@ -697,9 +768,9 @@
           for (const phase of ["Start", "End"]) {
             if (shift[phase]) {
               phases.append(renderPhase(phase, shift[phase], () => {
-                if (selectedVisualizationWorkers.has(employee)) {
-                  refreshWorkerTimeline();
-                }
+                updateShiftHours();
+                updateWorkerWeeklyHours();
+                refreshWorkerTimeline();
               }));
             }
           }
@@ -1150,11 +1221,14 @@
         `hsl(${Math.round((index * 137.508) % 360)} 58% 42%)`
       ])
     );
-    for (const { worker, client, key } of scheduleGroups) {
+    for (const { worker, client, key, clientConfig } of scheduleGroups) {
       const item = element("span", "timeline-legend-item");
       const swatch = element("span", "timeline-swatch");
       swatch.style.backgroundColor = colors.get(key);
-      item.append(swatch, document.createTextNode(`${worker} · ${client}`));
+      item.append(
+        swatch,
+        document.createTextNode(`${worker} · ${client} · ${formatHours(getClientWeeklyMinutes(clientConfig))} h/week`)
+      );
       legend.append(item);
     }
     if (scheduleGroups.some(({ clientConfig }) => clientConfig.enabled === false ||
@@ -1231,10 +1305,10 @@
         const endCron = shift.End.cron_local;
         const startDays = parseWeekdays(startCron.week_day);
         const endDays = parseWeekdays(endCron.week_day);
-        if (!startDays || !endDays) continue;
+        const shiftDuration = getShiftDuration(shift);
+        if (!startDays || !endDays || !shiftDuration) continue;
         const startMinute = Number(startCron.hour) * 60 + Number(startCron.minute);
-        const endMinute = Number(endCron.hour) * 60 + Number(endCron.minute);
-        const duration = endMinute <= startMinute ? endMinute + 1440 - startMinute : endMinute - startMinute;
+        const duration = shiftDuration.minutes;
         for (const day of startDays) {
           const dayIndex = Number(day) - 1;
           let remaining = duration;
@@ -1258,11 +1332,11 @@
             const title = svgNode(
               "title",
               {},
-              `${enabled ? "" : `${translate("Disabled")} · `}${worker} · ${client} · ${shiftName} · ${translate(weekdays[currentDay][1])} ${String(Math.floor(offset / 60)).padStart(2, "0")}:${String(offset % 60).padStart(2, "0")}–${String(Math.floor((offset + visible) / 60)).padStart(2, "0")}:${String((offset + visible) % 60).padStart(2, "0")}`
+              `${enabled ? "" : `${translate("Disabled")} · `}${worker} · ${client} · ${shiftName} · ${translate(weekdays[currentDay][1])} ${String(Math.floor(offset / 60)).padStart(2, "0")}:${String(offset % 60).padStart(2, "0")}–${String(Math.floor((offset + visible) / 60)).padStart(2, "0")}:${String((offset + visible) % 60).padStart(2, "0")} · ${formatHours(duration)} h shift`
             );
             rectangle.append(title);
             svg.append(rectangle);
-            if (height >= 32) {
+            if (height >= 44) {
               const label = svgNode("text", {
                 x: x + 5,
                 y: y + 14,
@@ -1271,9 +1345,17 @@
               const lineLabel = (value) => value.length > 18 ? `${value.slice(0, 17)}…` : value;
               label.append(
                 svgNode("tspan", { x: x + 5, dy: 0 }, lineLabel(worker)),
-                svgNode("tspan", { x: x + 5, dy: 12 }, lineLabel(client))
+                svgNode("tspan", { x: x + 5, dy: 12 }, lineLabel(client)),
+                svgNode("tspan", { x: x + 5, dy: 12 }, `${formatHours(duration)} h`)
               );
               svg.append(label);
+            } else if (height >= 18) {
+              svg.append(svgNode("text", {
+                x: x + (columnWidth - 6) / 2,
+                y: y + height / 2 + 3,
+                class: "timeline-block-label timeline-block-hours",
+                "text-anchor": "middle"
+              }, `${formatHours(duration)} h`));
             }
             remaining -= visible;
             currentDay = (currentDay + 1) % 7;
